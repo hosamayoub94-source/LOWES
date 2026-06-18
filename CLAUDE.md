@@ -8,6 +8,25 @@ Guidance for AI assistants (Claude Code and others) working in this repository.
 
 There is **no build step, no framework, and no package manager.** The whole application is a single, self‑contained HTML file with inline CSS and vanilla JavaScript. The backend is **Supabase** (Postgres + Auth + Storage), reached directly from the browser via the Supabase JS SDK loaded from a CDN.
 
+## Product & business context
+
+**Company:** LOWE'S Professional — a Turkey‑based skincare/beauty brand selling in **Syria (primary market 2026), Turkey, and the Gulf**. Channels: direct online (Meta/TikTok → WhatsApp orders), field reps, and pharmacies/beauty centers. Three currencies are in play everywhere — **SYP, USD, TRY** — and the app handles all three.
+
+**Related projects (all on the same Supabase backend):**
+- **`lowes-app-web` — the live production staff app** (React 18 + Vite + Supabase, deployed on Vercel). This is the current/canonical product; its own technical docs (`HANDOFF.md`, `PRD.md`, `CLAUDE.md`) live in that repo.
+- `LOWES/index_v4.html` (this repo) and the sibling `lowes-app` — single‑file HTML variants/prototypes of the same product. Treat as **secondary** unless told otherwise.
+- A central business knowledge base ("Cowork") holds the brand/sales/ops source‑of‑truth docs (kept outside these repos).
+
+**Roles map to a real org:** `admin` (owner/leadership), `manager` (team leads — Syria under a GM, Turkey under the COO), `employee` (sales reps, packing, etc.), `media_buyer` (ads/social). Social/media staff turn over often → each person gets their **own** account + role (no shared accounts); accounts are **disabled, not deleted**, when someone leaves (preserves the audit trail).
+
+**Sales / commission domain** (drives `commissions` / `commission_*`, `employee_kpis`, `bonuses`, `consignments`, `price_violations`, `mystery_shopper`): a 4‑level rep ladder (Junior → Active → Professional → Area Agent) with tier pricing, monthly targets, and volume/collection/retention/new‑client bonuses, scored on a 100‑point monthly KPI card. **One fixed price per market** — undercutting is penalized, which is why `price_violations` / `mystery_shopper` exist.
+
+**Brand vs. app colors (watch out):** the official brand identity is **gold `#C9A646` + black + cream** (luxury). The app UI uses **navy/teal**. For anything customer‑facing the app generates (invoices, payment receipts, exports), use the **gold brand identity**, not the app's navy/teal.
+
+**Lozy** (`lozy_chats` / `lozy_knowledge`) is the in‑app AI assistant ("بوت لوزي"): per‑user chat history plus a knowledge base staff teach it (also powers an accounting helper and a social‑media studio).
+
+> ⚠️ Business source docs contain secrets (login emails, ad‑account IDs, WhatsApp numbers, temporary staff PINs, MERSİS). **Never commit those to any repo** — keep only the non‑sensitive context above.
+
 ## Repository layout
 
 | Path | Purpose |
