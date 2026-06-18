@@ -36,9 +36,29 @@ There is **no router.** Screens are plain divs toggled by adding/removing `.acti
 The app has role‑gated flows. Roles seen in code: `employee`, `manager`, `admin`, `media_buyer`. Entry goes through a role picker → PIN/password login (`enterEmp`, `showLogin`, `doLogin`, `_loginByRole`, `logout`). Sessions are persisted with `saveSession` / `getSession` / `clearSession`.
 
 ### Backend (Supabase)
-- Client is created once: `const sb = supabase.createClient(SUPA_URL, SUPA_KEY)` (search for `SUPA_URL`).
+- Client is created once: `const sb = supabase.createClient(SUPA_URL, SUPA_KEY)` (search for `SUPA_URL`, ~line 3160).
 - `SUPA_KEY` is the **anon/public** key and is intentionally shipped in the client. Row‑Level Security in Supabase is the real access boundary — never assume the client can be trusted.
-- Data access is via `sb.from("<table>")...`. Tables in use include (most‑used first): `profiles`, `attendance`, `system_settings`, `campaigns`, `campaign_ads`, `report_ad_results`, `tasks`, `channels`, `requests`, `daily_reports`, `messages`, `alerts`, `finance_ledger`, `attachments`, `monthly_sales_records`, `income`, `expenses`, `notifications`, `performance`, `monthly_payroll`, `leave_requests`, `departments`, `tasks`/`task_*`, `bonuses`, `salaries`, `audit_log`, and others. Grep `\.from("` for the full set.
+- Data access is via `sb.from("<table>")...`. The app references ~50 tables; grep `\.from("` for the exact set this file touches.
+
+### Data model (Supabase)
+The Supabase project is a **large shared ERP/CRM backend (~110 tables)** that has grown well beyond attendance. `index_v4.html` only uses a **subset** of it — many domains below exist in the DB but are touched lightly or not at all by this file (they may be served by other clients/edge functions or are work‑in‑progress). When adding a feature, prefer an existing table over inventing one, and confirm the table is actually wired into this file.
+
+Key facts before you query:
+- **`profiles` is the central identity/user table** — not `employees`. It holds `pin`, `password`, `role_type`, per‑user permission overrides (`extra_permissions` / `denied_permissions` JSONB), provisional vs. confirmed sales figures, shift/geofence settings, `face_descriptor` (biometric), MLM fields, etc. `employees` is a small **legacy** table (`id, name, team, pin, is_active`) — don't build new logic on it.
+- **Schema drift / migrations:** some names in older code paths are stale. Finance moved from `finance_ledger` → **`accounting_entries`** (note the `finance_ledger_migrated_20260607` snapshot), and ad campaigns moved to **`campaigns`** (note `ad_campaigns_backup_20260607`). Backup/migration tables are suffixed `_backup_*`, `_bak_*`, `_archive`, `_migrated_*` — **treat them as read‑only snapshots, never write to them.**
+- `system_settings` is a generic key/value store (`key, value`); `app_settings` / `alert_rules` / `commission_config` / `bonus_settings` hold typed singleton config rows.
+
+Tables by domain (most relevant to this app first):
+- **HR / attendance:** `profiles`, `employees` (legacy), `departments`, `shifts`, `shift_schedule`, `shift_partners`, `attendance` (the one this app writes), `attendance_records` / `attendance_events` / `break_sessions` (newer normalized model), `leave_requests`, `leave_balances`, `requests`, `employee_requests`, `advance_requests`, `user_sessions`.
+- **Payroll & finance:** `monthly_payroll`, `payroll_runs`, `payroll_entries`, `employee_salary_settings`, `salary_deductions`, `bonuses` / `bonus_settings`, `commissions` / `commission_*`, `accounting_entries` / `accounting_categories` / `accounting_channels`, `income`, `expenses`, `exchange_rates`, `withdrawals`.
+- **Marketing / daily sales reports:** `campaigns`, `campaign_ads`, `channels` / `sales_channels`, `daily_reports`, `report_ad_results`, `report_other_sales`, `ad_daily_logs`, `ad_results`, `daily_sales_*`, `delivery_results`, `monthly_sales_records`, `partnerships` / `partnership_requests` / `employee_partnerships`.
+- **CRM / sales pipeline:** `customers`, `crm_clients`, `crm_visits`, `leads`, `deals`, `pipelines` / `pipeline_stages`, `followups`, `deal_activities`, `sales_notes`, `customer_*`, `territories`, `consignments`, `mystery_shopper`, `price_violations`.
+- **Orders / fulfillment / inventory:** `orders`, `order_status_history`, `online_stores`, `sales_orders` / `sales_order_items`, `purchase_orders` / `purchase_order_items`, `products` / `product_variants` / `product_economics` / `categories`, `warehouses` / `wh_*` / `stock_levels` / `stock_movements` / `inventory_adjustments`, `shipments` (incl. Yurtiçi cargo integration on `orders`).
+- **Tasks / projects:** `tasks`, `task_subtasks`, `task_comments`, `task_activity`, `task_timeline`, `task_points`, `projects`, `project_members`.
+- **Performance / gamification:** `performance`, `performance_reviews`, `performance_scores`, `employee_kpis`, `badges` / `employee_badges` / `seller_badges`, `challenges` / `challenge_progress`, `quiz_*` (daily quizzes & certifications).
+- **Comms / files:** `messages`, `announcements`, `notifications`, `alerts`, `chat_*` (full chat: rooms, members, messages, reactions, pins, join‑requests), `files` / `file_*`, `attachments`.
+- **AI assistant ("Lozy"):** `lozy_chats` (per‑user conversation history) and `lozy_knowledge` (facts staff teach the assistant). Treat as the in‑app AI helper's storage.
+- **Security / audit:** `activity_logs` (tamper‑evident — `checksum` + `prev_entry_id` form a hash chain, plus IP/device), `audit_log` (before/after JSONB diffs), `network_audit`, `otp_codes`, `push_subscriptions`, `backup_log`, `analytics_snapshots`.
 
 ### External libraries (CDN, no install)
 - `@supabase/supabase-js@2` — backend client.
